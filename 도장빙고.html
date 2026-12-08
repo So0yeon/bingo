@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도장 빙고</title>
+<meta name="claude:search" content="교실용 미션 빙고 게임입니다. 선생님이 주제와 미션 블록을 고르고 직접 만든 미션이나 퀴즈를 더해 QR로 게임을 열면, 학생들이 태블릿으로 들어와 친구와 미션을 하고 친구의 비밀코드로 도장을 받거나 혼자 퀴즈를 풀어 칸을 채웁니다. 칸 뒤집기, 황금 칸, 깜짝 칸, 타이머, 같은 답 고르기, 친구 카드 도감, 사진과 기록이 담긴 추억 카드가 있습니다. 스탬프 랠리, 아이스브레이킹, 복습 퀴즈 빙고라고도 합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 차분하고 정돈된 교실 도구, 놀이 순간엔 도장이 쾅
+   IDEA: 스탬프 랠리 도장판 + 교사용 미션 블록 작업대
+   PICTURE: 빙고판 자체가 화면의 주인공, 시작 화면엔 도장 찍힌 판
+   COLOUR and TYPE: 깊은 청록 바탕 띠, 흰 판, 인주 주홍 도장, 금색 황금 칸 / Pretendard
+   LAYOUT: 가로 화면 2단(설정|블록, 빙고판|정보), 900px 아래에서 세로로 쌓기 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ee,#0f1312);--panel:light-dark(#ffffff,#181e1c);--soft:light-dark(#eaf2ef,#1f2b28);--ink:light-dark(#17201d,#edf1ef);--muted:light-dark(#5d6964,#97a49e);--line:light-dark(#17201d1c,#ffffff1f);--pri:light-dark(#0d5950,#47c2ae);--priInk:light-dark(#ffffff,#0a1412);--band:#0d4a43;--stamp:#e2412b;--gold:#d99a12;--quiz:#4a5ad6;--timer:#d9701a;--pick:#bd3f86}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;letter-spacing:-.02em}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{font-weight:700;font-size:17px;min-height:50px;padding:10px 22px;border:0;border-radius:14px;background:var(--pri);color:var(--priInk)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:17px;width:100%;min-height:50px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+label.f{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
+.panel{background:var(--panel);border-radius:20px;padding:22px;box-shadow:0 1px 0 var(--line),0 10px 30px -18px #0004}
+.muted{color:var(--muted)}.small{font-size:14px}
+.err{color:var(--stamp);font-weight:700;min-height:1.4em;margin:6px 0 0;font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;color:#fff;background:var(--pri);white-space:nowrap}
+.t-quiz{background:var(--quiz)}.t-timer{background:var(--timer)}.t-pick{background:var(--pick)}.t-gold{background:var(--gold)}.t-surp{background:var(--stamp)}
+.seg{display:flex;gap:6px;background:var(--soft);padding:5px;border-radius:14px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px;padding:6px 8px}
+.seg button.on{background:var(--panel);color:var(--pri);box-shadow:0 1px 4px #0002}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top>div{max-width:1440px;margin:0 auto;padding:10px clamp(16px,2.4vw,32px);display:flex;align-items:center;gap:16px}
+.brand{background:none;border:0;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;gap:10px;min-height:44px;padding:0;letter-spacing:-.02em}
+.brand i{width:32px;height:32px;border:2.5px solid #ff8a6f;color:#ff8a6f;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;transform:rotate(-14deg)}
+.ctx{margin-left:auto;font-size:15px;opacity:.85;text-align:right}
+</style>
+<header class="top"><div><button class="brand" id="home" type="button"><i>참</i>도장 빙고</button><span class="ctx" id="ctx"></span></div></header>
+
+<style>
+.app{max-width:1440px;margin:0 auto;padding:clamp(16px,2.4vw,32px)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;min-height:calc(100dvh - 140px)}
+.hero h1{font-size:clamp(36px,4.4vw,56px);font-weight:800}
+.hero .lead{font-size:18px;color:var(--muted);margin:14px 0 26px;max-width:32em}
+.entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.entry .panel h3{font-size:19px;margin-bottom:4px}
+.entry .panel p{margin:0 0 14px;font-size:15px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.demo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:18px;background:var(--panel);border-radius:28px;box-shadow:0 30px 60px -30px #0d4a4366;transform:rotate(-2.5deg)}
+.demo div{position:relative;aspect-ratio:1;border-radius:14px;background:var(--soft);display:grid;place-items:center;text-align:center;font-size:14px;padding:8px;color:var(--muted);word-break:keep-all}
+.demo .b{background:repeating-linear-gradient(135deg,var(--band) 0 10px,#11574f 10px 20px);color:#fff;font-weight:800;font-size:22px}
+.demo .g{box-shadow:inset 0 0 0 3px var(--gold)}
+.demo .s::after{content:"성공";position:absolute;inset:16%;display:grid;place-items:center;border:3px solid var(--stamp);border-radius:50%;color:var(--stamp);font-weight:800;font-size:19px;transform:rotate(-14deg);background:light-dark(#ffffffc4,#181e1cc4)}
+.demo .s:nth-child(3n)::after{transform:rotate(10deg)}
+.resume{margin-top:14px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;min-height:0}.demo{order:-1;max-width:460px;margin:0 auto}.entry{grid-template-columns:1fr}}
+</style>
+<main class="app">
+<section id="vStart" class="hero">
+  <div>
+    <h1>디벗 들고 돌아다니며<br>미션 도장 모으기</h1>
+    <p class="lead">칸을 뒤집어 미션을 확인하고, 친구와 성공하면 친구의 비밀코드로 도장을 받아요. 복습 퀴즈는 혼자 풀어서 채울 수도 있어요.</p>
+    <div class="entry">
+      <div class="panel">
+        <h3>학생</h3>
+        <p>선생님 화면의 QR을 찍으면 바로 들어와요. 칠판에 적힌 코드를 입력해도 돼요.</p>
+        <input id="paste" placeholder="예: 8K2M-QX9P-3A7B" autocomplete="off" spellcheck="false">
+        <p class="err" id="pasteErr"></p>
+        <button class="btn" id="pasteGo" type="button" style="width:100%">참여하기</button>
+      </div>
+      <div class="panel">
+        <h3>선생님</h3>
+        <p>주제를 고르고 미션 블록을 다듬은 다음, QR로 게임을 열어요.</p>
+        <button class="btn" id="goTeacher" type="button" style="width:100%;margin-top:auto">게임 만들기</button>
+      </div>
+    </div>
+    <button class="btn ghost resume" id="resume" type="button" hidden></button>
+    <p class="muted small" style="margin-top:18px">로그인과 서버 저장이 없어요. 이름 같은 개인정보는 받지 않고, 기록은 각자 기기 안에만 남아요.</p>
+  </div>
+  <div class="demo" aria-hidden="true">
+    <div class="s">생일 달이 같은 친구</div><div class="b">?</div><div class="s">한 발로 10초</div><div>좋은 점 3가지</div>
+    <div class="b">?</div><div class="s">같은 계절 고르기</div><div class="g">훈민정음을 만든 왕은?</div><div class="b">?</div>
+    <div>올해 웃겼던 순간</div><div class="s">초성 퀴즈 내기</div><div class="b">?</div><div class="s">하이파이브 세 번</div>
+    <div class="b">?</div><div>노래 서로 알려 주기</div><div class="s">고마운 점 한 문장</div><div class="b">?</div>
+  </div>
+</section>
+
+<style>
+.tlay{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:20px;align-items:start}
+.tleft{position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto}
+.sec-h{font-size:13px;font-weight:800;color:var(--muted);margin:22px 0 8px}.sec-h:first-child{margin-top:0}
+.cats{display:grid;gap:6px}
+.cat{text-align:left;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 14px;min-height:56px;display:grid;gap:1px}
+.cat b{font-size:16px}.cat span{font-size:13px;color:var(--muted)}
+.cat.on{border-color:var(--pri);background:var(--soft);box-shadow:inset 4px 0 0 var(--pri)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tg:last-child{border:0}.tg small{display:block;color:var(--muted);font-size:13px}
+.sw{appearance:none;width:48px;height:28px;min-height:28px;padding:0;border-radius:99px;background:var(--line);position:relative;flex:none;border:0;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:translate .2s}
+.sw:checked{background:var(--pri)}.sw:checked::after{translate:20px}.sw:disabled{opacity:.35}
+.bhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.bhead h2{font-size:24px;margin-right:auto}
+.count{font-weight:800;padding:6px 14px;border-radius:99px;background:var(--soft);color:var(--pri);font-size:15px;white-space:nowrap}
+.count.bad{background:#e2412b1f;color:var(--stamp)}
+.blocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.blk{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.blk .bt{flex:1;text-align:left;border:0;background:none;padding:10px 4px 10px 12px;display:grid;gap:5px;align-content:start;min-height:76px}
+.blk .bt:hover{background:var(--soft)}
+.blk .bt span.x{font-size:15px;line-height:1.4;word-break:keep-all}
+.blk .bt em{font-style:normal;font-size:13px;color:var(--muted)}
+.blk .del{border:0;background:none;width:44px;flex:none;color:var(--muted);font-size:20px}
+.blk .del:hover{background:#e2412b14;color:var(--stamp)}
+.empty{grid-column:1/-1;text-align:center;padding:30px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted)}
+.stash{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.stash .bhead h3{font-size:18px;margin-right:auto}
+.stash select{width:auto;min-width:220px}
+.sitems{display:flex;flex-wrap:wrap;gap:8px}
+.sitem{border:1.5px dashed var(--line);background:none;border-radius:99px;padding:8px 14px;min-height:44px;font-size:14px;text-align:left;word-break:keep-all}
+.sitem:hover{border-color:var(--pri);color:var(--pri);border-style:solid}
+.sitem b{color:var(--pri);margin-right:4px}
+.tfoot{position:sticky;bottom:0;margin-top:20px;background:var(--band);color:#fff;border-radius:18px;padding:12px 12px 12px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;box-shadow:0 -10px 30px -12px #0005}
+.tfoot p{margin:0;margin-right:auto;font-size:15px}.tfoot b{font-size:17px}
+.tfoot .btn{background:#fff;color:var(--band);min-width:200px}
+@media(max-width:900px){.tlay{grid-template-columns:1fr}.tleft{position:static;max-height:none}}
+</style>
+<section id="vTeacher" hidden>
+  <div class="tlay">
+    <aside class="panel tleft">
+      <p class="sec-h">1. 주제</p>
+      <div class="cats" id="cats"></div>
+      <p class="sec-h">2. 진행 방식</p>
+      <div class="seg" id="modeSeg"><button data-m="t" type="button">친구와 함께 (도장)</button><button data-m="s" type="button">혼자 풀기</button></div>
+      <p class="muted small" id="modeHelp" style="margin:8px 0 0"></p>
+      <p class="sec-h">3. 빙고판 크기</p>
+      <div class="seg" id="sizeSeg"><button data-n="3" type="button">3×3</button><button data-n="4" type="button">4×4</button><button data-n="5" type="button">5×5</button></div>
+      <p class="sec-h">4. 재미 장치</p>
+      <div>
+        <label class="tg"><span>칸 뒤집기<small>눌러야 미션이 보여요</small></span><input type="checkbox" class="sw" id="oFlip"></label>
+        <label class="tg"><span>황금 칸<small>성공하면 아무 칸에나 쓸 자유 도장</small></span><input type="checkbox" class="sw" id="oGold"></label>
+        <label class="tg"><span>깜짝 칸<small>특별 미션이 숨어 있어요 (함께 모드)</small></span><input type="checkbox" class="sw" id="oSurp"></label>
+      </div>
+      <p class="sec-h">5. 게임 이름 (선택)</p>
+      <input id="gTitle" maxlength="30" placeholder="예: 5학년 2반 학년말 빙고">
+    </aside>
+    <div>
+      <div class="panel">
+        <div class="bhead">
+          <h2>미션 블록</h2>
+          <span class="count" id="count"></span>
+          <button class="btn ghost" id="resetBlocks" type="button">처음 상태로</button>
+          <button class="btn" id="newBlock" type="button">＋ 새 블록 만들기</button>
+        </div>
+        <p class="muted small" id="blockHelp" style="margin:-4px 0 14px"></p>
+        <div class="blocks" id="blocks"></div>
+        <div class="stash">
+          <div class="bhead"><h3>블록 보관함</h3><select id="stashSrc" aria-label="보관함 보기"></select></div>
+          <div class="sitems" id="sitems"></div>
+        </div>
+      </div>
+      <div class="tfoot"><p id="summary"></p><button class="btn" id="startGame" type="button">게임 열기</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.host{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:24px;align-items:start}
+.qrbox{display:grid;place-items:center;gap:14px;text-align:center;min-height:calc(100dvh - 140px)}
+.qrbox svg{width:min(62vh,100%);height:auto;background:#fff;border-radius:18px;padding:14px}
+.qrbox h2{font-size:clamp(26px,3vw,38px)}
+.short{font-size:clamp(34px,4.2vw,54px);font-weight:800;letter-spacing:.06em;color:var(--pri);font-variant-numeric:tabular-nums;white-space:nowrap}
+.host ol{padding-left:1.3em;margin:10px 0 0}.host li{margin:6px 0}
+.ctab{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:12px}
+.ctab div{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:15px}
+.ctab span{color:var(--muted);white-space:nowrap}
+.copybox{width:100%;min-height:80px;font-size:13px;margin-top:8px}
+@media(max-width:900px){.host{grid-template-columns:1fr}.qrbox{min-height:0}}
+</style>
+<section id="vHost" hidden>
+  <div class="host">
+    <div class="panel qrbox">
+      <h2 id="hTitle"></h2>
+      <div id="qr"></div>
+      <p class="muted" style="margin:0">디벗 카메라로 QR을 찍어 들어오세요</p>
+      <div id="shortWrap"><p class="muted small" style="margin:0">또는 시작 화면에 이 코드를 입력하세요</p><div class="short" id="shortCode"></div></div>
+      <p class="muted small" id="shortNo" style="margin:0">직접 만든 블록이 들어 있어서 짧은 코드는 쓸 수 없어요. QR이나 참여 링크로 들어오게 해 주세요.</p>
+    </div>
+    <div class="panel">
+      <div class="chips" id="hChips"></div>
+      <ol id="hRules"></ol>
+      <div class="row" style="margin-top:18px">
+        <button class="btn ghost" id="copyLink" type="button">참여 링크 복사</button>
+        <button class="btn ghost" id="copyCode" type="button">참여 코드 복사</button>
+      </div>
+      <p class="muted small" style="margin:8px 0 0">직접 만든 블록이 있는 게임은 코드가 길어요. 이럴 땐 클래스룸 같은 학급 게시판에 올려 주세요.</p>
+      <textarea class="copybox" id="copyBox" readonly hidden></textarea>
+      <div id="tableWrap">
+        <label class="f" for="classN">학생 수 (비밀코드표)</label>
+        <div class="row"><input id="classN" type="number" min="2" max="40" value="25"><button class="btn ghost" id="toggleTable" type="button">비밀코드표 보기</button></div>
+        <p class="muted small" style="margin:8px 0 0">코드를 잊은 학생에게만 살짝 알려 주세요.</p>
+        <div class="ctab" id="ctab" hidden></div>
+      </div>
+      <button class="btn ghost" id="backEdit" type="button" style="width:100%;margin-top:18px">설정으로 돌아가기</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.center{max-width:560px;margin:6vh auto 0}
+.secret{display:inline-block;font-size:clamp(44px,7vw,68px);font-weight:800;color:var(--stamp);border:4px solid var(--stamp);border-radius:22px;padding:10px 28px;margin:18px 0;transform:rotate(-3deg);letter-spacing:-.02em}
+</style>
+<section id="vJoin" hidden>
+  <div class="panel center">
+    <p class="muted" style="margin:0" id="jInfo"></p>
+    <h2 style="font-size:30px;margin-top:4px" id="jTitle"></h2>
+    <div id="jNumWrap">
+      <label class="f" for="jNum">내 번호</label>
+      <input id="jNum" type="number" min="1" max="40" inputmode="numeric" placeholder="예: 7">
+    </div>
+    <p class="err" id="jErr"></p>
+    <button class="btn" id="jGo" type="button" style="width:100%">내 빙고판 받기</button>
+  </div>
+</section>
+<section id="vReveal" hidden>
+  <div class="panel center" style="text-align:center">
+    <h2 style="font-size:26px">나의 비밀코드</h2>
+    <div class="secret" id="myCode"></div>
+    <p style="margin:0 0 18px">미션에 성공한 친구의 디벗에 이 코드를 넣어 도장을 찍어 줘요.<br><b>꼭 외우고, 다른 친구에게 보여 주지 마세요.</b></p>
+    <button class="btn" id="gotIt" type="button" style="width:100%">외웠어요! 빙고판 열기</button>
+  </div>
+</section>
+
+<style>
+.play{display:grid;grid-template-columns:auto minmax(300px,1fr);gap:clamp(16px,2.4vw,32px);align-items:start}
+.board{width:min(calc(100dvh - 116px),64vw);aspect-ratio:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));gap:clamp(6px,.9vw,12px);padding:clamp(10px,1.2vw,16px);background:var(--panel);border-radius:26px;box-shadow:0 30px 60px -34px #0d4a4366}
+.cell{position:relative;border:1.5px solid var(--line);border-radius:16px;background:var(--panel);padding:8px;display:grid;align-content:center;justify-items:center;gap:6px;text-align:center;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;font-size:var(--fs);line-height:1.35;font-weight:600;transition:transform .15s}
+.cell:active{transform:scale(.97)}
+.n3{--fs:clamp(15px,1.7vw,21px)}.n4{--fs:clamp(14px,1.35vw,18px)}.n5{--fs:clamp(13px,1.08vw,16px)}
+.cell .tag{font-size:12px;padding:1px 8px}
+.cell.closed{background:repeating-linear-gradient(135deg,var(--band) 0 12px,#11574f 12px 24px);color:#fff;border-color:transparent}
+.cell.closed b{font-size:calc(var(--fs)*1.9);font-weight:800;opacity:.9}
+.cell.closed small{font-size:12px;opacity:.75}
+.cell.gold{box-shadow:inset 0 0 0 3px var(--gold);background:light-dark(#fff8e6,#2a2414)}
+.cell.surp{background:light-dark(#fff1ee,#2c1b18)}
+.cell.free{background:var(--soft);color:var(--pri);font-weight:800}
+.cell.got .x,.cell.got .tag{opacity:.3}
+.cell.line{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 16%,var(--panel))}
+.cell .ph{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.32}
+.stamp{position:absolute;left:50%;top:50%;width:min(74%,110px);aspect-ratio:1;translate:-50% -50%;rotate:var(--r);display:grid;place-items:center;border:3px solid var(--stamp);border-radius:50%;color:var(--stamp);font-weight:800;font-size:calc(var(--fs)*1.15);background:light-dark(#ffffffb0,#181e1cb0);pointer-events:none;line-height:1.1}
+.stamp.fr{border-color:var(--gold);color:var(--gold)}
+.pop .stamp{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.flip{animation:flip .35s ease-out}
+@keyframes pop{from{scale:2.3;opacity:0}to{scale:1;opacity:1}}
+@keyframes flip{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.side{display:grid;gap:14px}
+.side h2{font-size:24px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--soft);border-radius:14px;padding:10px 12px}
+.stats b{display:block;font-size:30px;font-weight:800;line-height:1.1;color:var(--pri)}
+.stats span{font-size:13px;color:var(--muted)}
+.stats .gb b{color:var(--gold)}
+.peek{width:100%;min-height:50px;border-radius:14px;border:1.5px dashed var(--ink);background:none;font-weight:700;user-select:none;-webkit-user-select:none;touch-action:none}
+.peek.open{border:1.5px solid var(--stamp);color:var(--stamp);font-size:20px}
+.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:10px}
+.card{border-radius:14px;padding:10px;background:var(--soft);display:grid;gap:4px;justify-items:start;animation:pop .4s ease-out}
+.card .av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px}
+.card b{font-size:15px}.card span{font-size:13px;color:var(--muted);line-height:1.35}
+.dexEmpty{padding:16px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted);font-size:14px;margin-top:10px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details ol{margin:0;padding-left:1.3em;font-size:15px}details li{margin:4px 0}
+.banner{background:var(--stamp);color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;font-size:18px;text-align:center}
+@media(max-width:900px),(orientation:portrait){.play{grid-template-columns:1fr}.board{width:100%}.n5{--fs:13px}.n4{--fs:14px}.n3{--fs:17px}}
+</style>
+<section id="vBoard" hidden>
+  <div class="play">
+    <div class="board" id="board"></div>
+    <aside class="side">
+      <div class="panel">
+        <div class="chips" style="margin-bottom:8px" id="bChips"></div>
+        <h2 id="bTitle"></h2>
+        <div class="stats" style="margin-top:14px">
+          <div><b id="sLines">0</b><span>빙고 줄</span></div>
+          <div><b id="sStamps">0</b><span id="sStampsL">도장</span></div>
+          <div class="gb"><b id="sBonus">0</b><span>자유 도장</span></div>
+        </div>
+        <div class="banner" id="doneBanner" style="margin-top:12px" hidden>빙고판 완성! 선생님께 보여 드리세요</div>
+      </div>
+      <div class="panel" id="secretPanel">
+        <button class="peek" id="peek" type="button">꾹 누르면 내 비밀코드가 보여요</button>
+        <h3 style="font-size:18px;margin-top:18px">친구 카드 <span class="muted" id="dexN"></span></h3>
+        <div id="dex"></div>
+      </div>
+      <button class="btn" id="memBtn" type="button">추억 카드 만들기</button>
+      <details class="panel"><summary>놀이 방법</summary><ol id="howto"></ol></details>
+    </aside>
+  </div>
+</section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:#0b1210a6;display:grid;place-items:center;z-index:10;padding:16px}
+.sbody{background:var(--panel);width:min(600px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:24px;padding:24px 26px;animation:up .22s ease-out}
+@keyframes up{from{translate:0 24px;opacity:0}}
+.sbody .m{font-size:clamp(22px,2.6vw,30px);font-weight:800;margin:10px 0 6px;line-height:1.3;word-break:keep-all}
+.step{background:var(--soft);border-radius:16px;padding:16px;margin-top:14px}
+.step p{margin:0 0 10px}
+.timer{font-size:64px;font-weight:800;text-align:center;color:var(--timer);line-height:1;margin:6px 0 12px;font-variant-numeric:tabular-nums}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.opts button{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;font-size:17px}
+.mask{-webkit-text-security:disc}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-top:8px;min-height:36px}.chk input{width:20px;height:20px;min-height:20px}
+.phbtn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 16px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700;cursor:pointer;font-size:15px}
+.phprev{max-width:160px;border-radius:12px;display:block;margin-top:8px}
+.shake{animation:shake .35s}@keyframes shake{25%{translate:-6px}50%{translate:6px}75%{translate:-3px}}
+.toast{position:fixed;left:50%;top:16px;translate:-50% -140%;background:var(--stamp);color:#fff;font-weight:800;font-size:22px;padding:12px 28px;border-radius:99px;z-index:30;transition:translate .3s;white-space:nowrap;box-shadow:0 10px 30px -10px #0006}
+.toast.show{translate:-50% 0}
+.memimg{width:100%;border-radius:16px;display:block}
+</style>
+<div class="sheet" id="sheet" hidden><div class="sbody" id="sbody" role="dialog" aria-modal="true"></div></div>
+
+<div class="sheet" id="editor" hidden>
+  <div class="sbody" role="dialog" aria-modal="true" aria-labelledby="edH">
+    <h2 id="edH" style="font-size:24px">새 블록 만들기</h2>
+    <label class="f">블록 종류</label>
+    <div class="seg" id="eType"><button data-t="talk" type="button">말하기 미션</button><button data-t="quiz" type="button">퀴즈</button><button data-t="timer" type="button">타이머</button><button data-t="pick" type="button">같은 답 고르기</button></div>
+    <p class="muted small" id="eHelp" style="margin:8px 0 0"></p>
+    <label class="f" for="eText" id="eTextL">미션 내용</label>
+    <textarea id="eText" rows="2" maxlength="60"></textarea>
+    <div id="eAnsW"><label class="f" for="eAns">정답 (여러 개면 / 로 구분)</label><input id="eAns" placeholder="예: 세종대왕 / 세종"></div>
+    <div id="eSecW"><label class="f" for="eSec">시간 (초)</label><input id="eSec" type="number" min="3" max="120" value="10"></div>
+    <div id="eOptW"><label class="f" for="eOpt">보기 (쉼표로 구분, 2~6개)</label><input id="eOpt" placeholder="예: 봄, 여름, 가을, 겨울"></div>
+    <p class="err" id="eErr"></p>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" type="button" id="eCancel">취소</button><button class="btn" type="button" id="eSave">저장</button></div>
+  </div>
+</div>
+<div class="sheet" id="mem" hidden>
+  <div class="sbody" style="width:min(900px,100%)">
+    <img class="memimg" id="memImg" alt="나의 빙고 추억 카드">
+    <p class="muted small" style="margin:12px 0">이미지를 길게 눌러 저장하거나 화면을 캡처하세요.</p>
+    <button class="btn" type="button" id="memClose" style="width:100%">닫기</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const BASE=(()=>{try{if(window.top===window&&/^https?:/.test(location.protocol))return location.origin+location.pathname}catch(e){}return 'https://claude.ai/artifact/MhQ18CRGnXTh1o3RDTdxoF'})();
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPES={talk:['말하기','t-talk'],quiz:['퀴즈','t-quiz'],timer:['타이머','t-timer'],pick:['같은 답','t-pick']};
+const T_=(t,x,e)=>Object.assign({t,x},e);
+const BANK=[
+{name:'친구 사귀기',sub:'관계 형성 · 새 학기, 새 모둠',mode:'t',items:['생일 달이 나와 같은 친구 찾기','좋아하는 음식이 같은 친구 찾기','요즘 즐겨 듣는 노래 서로 알려 주기','가 본 곳 중 가장 먼 곳 서로 말하기','키워 보고 싶은 동물 서로 말하기','서로의 장점 하나씩 말해 주기','친구가 좋아하는 과목 한 번에 맞히기','주말에 주로 하는 일 서로 소개하기','초능력이 생긴다면? 서로 말하기','요즘 푹 빠진 것 하나 소개하기','최근에 크게 웃었던 일 이야기하기','어렸을 때 꿈 서로 말해 주기','좋아하는 운동 서로 말하기','이름 글자가 하나라도 겹치는 친구 찾기','하이파이브 세 번 하고 이름 불러 주기','가 보고 싶은 나라 서로 말하기','좋아하는 캐릭터 서로 소개하기','서로에게 어울리는 별명 지어 주기',T_('pick','라면과 떡볶이, 같은 쪽 고르기',{o:['라면','떡볶이']}),T_('pick','좋아하는 계절 똑같이 고르기',{o:['봄','여름','가을','겨울']}),T_('pick','바다와 산, 같은 쪽 고르기',{o:['바다','산']}),T_('timer','웃지 않고 마주 보기',{sec:10}),'친구가 좋아하는 간식 맞히기','좋아하는 날씨가 같은 친구 찾기','서로 좋아하는 색깔 맞히기']},
+{name:'1년 돌아보기',sub:'학년말 회고 · 추억 나누기',mode:'t',items:['올해 가장 기억에 남는 수업 말하기','현장체험학습에서 기억나는 장면 말하기','올해 내가 가장 많이 자란 점 말하기','올해 가장 웃겼던 순간 함께 떠올리기','올해 가장 맛있었던 급식 메뉴 말하기','올해 처음 해 본 일 하나 말하기','올해 나를 칭찬하고 싶은 일 말하기','1학기와 지금 달라진 점 말하기','힘들었지만 끝까지 해낸 일 말하기','우리 반 올해의 사건 하나 뽑기','가장 재밌었던 쉬는 시간 놀이 말하기','올해 읽은 책 한 권 소개하기','올해 친구에게 배운 것 말하기','다시 하고 싶은 우리 반 활동 말하기','올해 우리 반 유행어 떠올리기','올해 가장 자랑스러운 작품 말하기','우리 반을 한 단어로 표현하기','올해 내가 지킨 약속 하나 말하기','내년에 꼭 해 보고 싶은 것 말하기','우리 반 1년을 노래 제목으로 표현하기','운동회에서 기억나는 장면 말하기','다음 학년이 될 나에게 한마디 하기',T_('pick','올해 가장 좋았던 계절 같이 고르기',{o:['봄','여름','가을','겨울']}),T_('pick','다시 가고 싶은 곳 같이 고르기',{o:['현장체험학습','운동장','도서관','우리 교실']}),'올해 우리 반 최고의 순간 하나 뽑기']},
+{name:'교과 복습 퀴즈',sub:'퀴즈형 · 혼자 풀기 추천',mode:'s',items:[['3/5 + 1/5 = ?','4/5'],['6과 8의 최소공배수는?','24'],['12의 약수는 모두 몇 개일까요?','6|6개'],['18과 24의 최대공약수는?','6'],['직육면체의 면은 몇 개일까요?','6|6개'],['정육면체의 꼭짓점은 몇 개일까요?','8|8개'],['0.3 × 4 = ?','1.2'],['2, 4, 6, 8의 평균은?','5'],['가로 5cm, 세로 4cm인 직사각형의 넓이는? (숫자만)','20'],['1kg은 몇 g일까요? (숫자만)','1000'],['우리 역사에서 처음 세워진 나라는?','고조선'],['훈민정음을 만든 왕은?','세종대왕|세종'],['거북선을 만들어 나라를 지킨 장군은?','이순신'],['고구려를 세운 사람은?','주몽|동명성왕'],['팔만대장경을 만든 나라는?','고려'],['식물이 빛을 받아 양분을 만드는 일은?','광합성'],['지구가 스스로 한 바퀴 도는 것은?','자전'],['태양계에서 가장 큰 행성은?','목성'],['혈액을 온몸으로 보내는 기관은?','심장'],['영양소를 흡수하는 소화 기관은?','작은창자|소장'],['산성 용액에 넣으면 푸른 리트머스 종이는 무슨 색?','붉은색|빨간색|빨강'],['독도는 어느 도에 속할까요?','경상북도|경북'],['apple을 우리말로 하면?','사과'],['가는 말이 고와야 ○○ 말이 곱다. ○○은?','오는'],['우리나라의 국화는?','무궁화']].map(([x,a])=>T_('quiz',x,{a}))},
+{name:'칭찬·감사 나누기',sub:'칭찬, 감사, 응원 전하기',mode:'t',items:['친구의 좋은 점 3가지 말해 주기','올해 도움받은 일 고맙다고 말하기','친구가 잘하는 것 칭찬하기','친구에게 응원의 말 해 주기','같은 반이라 좋았던 이유 말해 주기','친구에게 어울리는 상 이름 지어 주기','친구와 닮은 동물을 좋은 이유로 말해 주기','친구의 멋진 습관 칭찬하기','미안했던 일 있으면 사과하기','친구가 해 준 말 중 기억나는 말 알려 주기','친구의 다음 학년 생활 응원하기','친구에게 어울리는 미래 직업 추천하기','친구의 글씨나 그림 칭찬하기','친구 이름으로 삼행시 지어 주기','친구에게 고마운 점 한 문장으로 말하기','처음 친해진 날 함께 떠올리기','친구의 노력 칭찬하기','친구 덕분에 웃었던 순간 이야기하기','친구 덕분에 알게 된 것 말하기','친구에게 어울리는 노래 추천하기','친구 성격의 장점 하나 말하기','내년에도 잘 지내자고 약속하기','선생님께 드릴 감사 인사 같이 연습하기','엄지척 하며 칭찬 한마디 하기','친구의 웃음 칭찬하기']},
+{name:'협동 몸놀이',sub:'쉬는 시간 · 창체 · 몸풀기',mode:'t',items:['가위바위보 3판 2승 하기',T_('timer','한 발로 서서 버티기',{sec:10}),'거울 놀이로 친구 동작 따라 하기','손뼉 놀이 끝까지 틀리지 않기','둘이서 손으로 하트 만들기','동시에 점프해서 같이 착지하기','등에 쓴 글자 맞히기',T_('timer','같이 스트레칭 하기',{sec:20}),'엄지 씨름 이기기','묵찌빠 이기기',T_('timer','웃지 않고 마주 보기',{sec:10}),'몸으로 글자 만들고 맞히기','동물 흉내 내고 맞히기',T_('pick','동시에 같은 숫자 고르기',{o:['1','2','3','4']}),T_('timer','등 맞대고 앉았다 일어나기',{sec:20}),'박수 리듬 따라 하기','몸으로 표현한 직업 맞히기','허밍으로 노래 맞히기','참참참 이기기','하나 빼기 이기기',T_('timer','하이파이브 계속하기',{sec:15}),T_('pick','같은 포즈 고르기',{o:['만세','브이','하트','엄지척']}),'손바닥 밀치기 게임 하기',T_('pick','같은 동물 고르기',{o:['강아지','고양이','토끼','판다']}),'같은 박자로 발 구르기 10번']},
+{name:'빈 판에서 직접 만들기',sub:'우리 반만의 미션·문제 넣기',mode:'t',items:[]}
+];
+const SURPRISES=['선생님과 가위바위보 이기기','아직 이야기 안 해 본 친구와 하이파이브','다른 모둠 친구에게 칭찬 한마디','친구 3명과 동시에 같은 포즈 하기','오늘 기분을 한 단어로 친구에게 말하기','친구와 함께 선생님께 인사하고 오기'];
+const POOL=[['쿼카','동물','늘 웃는 얼굴로 유명해요'],['카피바라','동물','세상에서 가장 큰 설치류예요'],['아홀로틀','동물','다친 다리도 다시 자라요'],['오카피','동물','기린의 가까운 친척이에요'],['미어캣','동물','보초를 서며 무리를 지켜요'],['레서판다','동물','꼬리로 몸을 감싸 따뜻하게 해요'],['천산갑','동물','온몸이 비늘로 덮여 있어요'],['듀공','동물','바닷속 풀을 먹고 살아요'],['알파카','동물','털로 따뜻한 옷을 만들어요'],['비버','동물','나무로 댐을 지어요'],['해달','동물','손을 잡고 물 위에서 자요'],['하늘다람쥐','동물','막을 펼쳐 날듯이 활공해요'],['사막여우','동물','큰 귀로 몸의 열을 식혀요'],['북극여우','동물','겨울이면 털이 하얘져요'],['홍학','동물','먹이 덕분에 분홍빛이 돼요'],['펠리컨','동물','부리 주머니로 물고기를 떠요'],['바다코끼리','동물','긴 엄니로 얼음을 짚어요'],['나무늘보','동물','하루 대부분을 자며 보내요'],['개미핥기','동물','긴 혀로 개미를 먹어요'],['아르마딜로','동물','단단한 등껍질을 가졌어요'],['끈끈이주걱','식물','끈끈한 털로 벌레를 잡아요'],['파리지옥','식물','잎을 닫아 벌레를 잡아요'],['바오밥나무','식물','굵은 줄기에 물을 저장해요'],['금낭화','식물','꽃이 복주머니를 닮았어요'],['은방울꽃','식물','작은 종 모양 꽃이 피어요'],['할미꽃','식물','꽃이 지면 흰 털이 생겨요'],['몬스테라','식물','잎에 구멍이 숭숭 나 있어요'],['라벤더','식물','향기가 마음을 편하게 해요'],['로즈마리','식물','요리에 쓰는 향긋한 허브예요'],['유칼립투스','식물','코알라가 먹는 잎이에요'],['수선화','식물','이른 봄에 노랗게 피어요'],['동백꽃','식물','추운 겨울에 붉게 피어요'],['자귀나무','식물','밤이면 잎을 살며시 접어요'],['물망초','식물','꽃말이 나를 잊지 마세요예요'],['칸나','식물','키가 크고 꽃이 화려해요'],['토끼풀','식물','네잎을 찾으면 행운이래요'],['부레옥잠','식물','물 위에 둥둥 떠서 자라요'],['수국','식물','흙에 따라 꽃 색이 달라져요'],['아네모네','식물','바람꽃이라고도 불러요'],['능소화','식물','여름에 주황색 꽃이 피어요']];
+const AVC=['#0d5950','#4a5ad6','#d9701a','#bd3f86','#d99a12','#2f7d32','#7a4fd0','#c2412b'];
+const MAXN=POOL.length;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,seed){const r=rng(seed),a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const norm=s=>String(s).replace(/\s/g,'').toLowerCase();
+const needed=n=>n*n-(n===5?1:0);
+let uid=0;
+const fromBank=(ci,i)=>{const it=BANK[ci].items[i];const b=typeof it==='string'?{t:'talk',x:it}:{t:it.t,x:it.x,a:it.a,sec:it.sec,o:it.o};b.ref=[ci,i];b.id=++uid;return b};
+const extra=b=>b.t==='quiz'?`정답: ${b.a.split('|').join(', ')}`:b.t==='timer'?`${b.sec}초`:b.t==='pick'?`보기: ${b.o.join(', ')}`:'';
+const views=['vStart','vTeacher','vHost','vJoin','vReveal','vBoard'];
+function show(v){views.forEach(id=>{$('#'+id).hidden=id!==v});window.scrollTo(0,0)}
+let toastT;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2000)}
+
+/* 참여 코드: JSON → 압축 → base32 (영문 소문자·숫자만) */
+const B32='abcdefghijklmnopqrstuvwxyz234567';
+function b32e(u){let o='',v=0,b=0;for(const x of u){v=v<<8|x;b+=8;while(b>=5){o+=B32[v>>>(b-5)&31];b-=5}}if(b>0)o+=B32[v<<(5-b)&31];return o}
+function b32d(s){const o=[];let v=0,b=0;for(const c of s){const i=B32.indexOf(c);if(i<0)throw 0;v=v<<5|i;b+=5;if(b>=8){o.push(v>>>(b-8)&255);b-=8}}return new Uint8Array(o)}
+async function pack(obj){const raw=new TextEncoder().encode(JSON.stringify(obj));
+  if(window.CompressionStream){try{const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(raw);w.close();return 'sbz'+b32e(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}catch(e){}}
+  return 'sbp'+b32e(raw)}
+/* 짧은 코드: 기본 블록만 쓴 게임 → 12자리 (크록포드 base32 + 검사 글자) */
+const CR='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function shortEnc(cfg,blocks){if(blocks.some(b=>!b.ref))return null;const cnt={};blocks.forEach(b=>cnt[b.ref[0]]=(cnt[b.ref[0]]||0)+1);
+  const pc=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],ex=blocks.filter(b=>b.ref[0]!==pc).map(b=>b.ref);if(ex.length>7)return null;
+  let bits='';const put=(v,w)=>{bits+=v.toString(2).padStart(w,'0')};
+  put(1,2);put(cfg.m==='t'?0:1,1);put(cfg.n-3,2);put(cfg.f,1);put(cfg.g,1);put(cfg.p,1);put(cfg.s,16);put(pc,3);
+  const own=new Set(blocks.filter(b=>b.ref[0]===pc).map(b=>b.ref[1]));for(let i=0;i<25;i++)bits+=own.has(i)?'1':'0';
+  put(ex.length,3);ex.forEach(([c,i])=>{put(c,3);put(i,5)});while(bits.length%5)bits+='0';
+  let out='',sum=0;for(let i=0;i<bits.length;i+=5){const v=parseInt(bits.slice(i,i+5),2);sum+=v;out+=CR[v]}out+=CR[sum%32];
+  return out.match(/.{1,4}/g).join('-')}
+function shortDec(raw){const s=raw.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'');if(s.length<12)throw 0;
+  let bits='',sum=0;for(const ch of s.slice(0,-1)){const v=CR.indexOf(ch);if(v<0)throw 0;sum+=v;bits+=v.toString(2).padStart(5,'0')}
+  if(CR[sum%32]!==s.slice(-1))throw 0;let p=0;const get=w=>{const v=parseInt(bits.slice(p,p+w),2);p+=w;if(isNaN(v))throw 0;return v};
+  if(get(2)!==1)throw 0;const c={v:1,m:get(1)?'s':'t',n:get(2)+3,f:get(1),g:get(1),p:get(1),s:get(16)};const pc=get(3);if(!BANK[pc]||c.n>5)throw 0;
+  c.b=[];for(let i=0;i<25;i++)if(bits[p+i]==='1')c.b.push([pc,i]);p+=25;const k=get(3);for(let j=0;j<k;j++)c.b.push([get(3),get(5)]);
+  if(c.b.some(([ci,i])=>!BANK[ci]||!BANK[ci].items[i])||c.b.length<needed(c.n))throw 0;
+  c.ti=BANK[pc].name;c.blocks=c.b.map(e=>fromBank(e[0],e[1]));return{code:s.match(/.{1,4}/g).join('-'),cfg:c}}
+async function unpack(code){code=String(code).trim();
+  const bare=code.replace(/[\s-]/g,'');if(!code.includes('#')&&/^[0-9A-Za-z]{12,30}$/.test(bare)&&!/^sb/i.test(bare))return shortDec(bare);const h=code.indexOf('#');if(h>=0)code=code.slice(h+1);code=code.toLowerCase().replace(/[^a-z2-7]/g,'');
+  if(!/^sb[zp]/.test(code))throw 0;let bytes=b32d(code.slice(3));
+  if(code[2]==='z'){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(bytes);w.close();bytes=new Uint8Array(await new Response(ds.readable).arrayBuffer())}
+  const c=JSON.parse(new TextDecoder().decode(bytes));if(c.v!==1||!Array.isArray(c.b))throw 0;
+  c.blocks=c.b.map(e=>Array.isArray(e)?fromBank(e[0],e[1]):{t:e.t,x:e.x,a:e.a,sec:e.s,o:e.o});if(c.blocks.some(b=>!b||!b.x))throw 0;return{code:code,cfg:c}}
+
+/* ---------- 시작 ---------- */
+function refreshResume(){const l=store.get('sb:last'),b=$('#resume');if(l&&l.code){b.hidden=false;b.textContent=`이어서 하기 · ${l.title||'빙고'}${l.num?` · ${l.num}번`:''}`}else b.hidden=true}
+$('#home').onclick=()=>{refreshResume();$('#ctx').textContent='';show('vStart')};
+$('#goTeacher').onclick=()=>{renderT();$('#ctx').textContent='선생님 · 게임 만들기';show('vTeacher')};
+$('#pasteGo').onclick=async()=>{try{const r=await unpack($('#paste').value);openJoin(r.code,r.cfg)}catch(e){$('#pasteErr').textContent='참여 코드를 다시 확인해 주세요.'}};
+$('#resume').onclick=async()=>{const l=store.get('sb:last');if(!l)return;try{const r=await unpack(l.code);enter(r.code,r.cfg,l.num)}catch(e){toast('이어서 할 수 없어요')}};
+
+/* ---------- 선생님: 설정 ---------- */
+const saved=store.get('sb:teacher');
+let T={cat:0,mode:'t',n:4,flip:true,gold:true,surp:true,title:'',blocks:[],stash:[],src:'removed'};
+function loadCat(ci){const custom=T.blocks.filter(b=>!b.ref);T.blocks=BANK[ci].items.map((_,i)=>fromBank(ci,i)).concat(custom);T.stash=[]}
+if(saved&&Array.isArray(saved.blocks)){Object.assign(T,saved);T.blocks.forEach(b=>b.id=++uid);T.stash.forEach(b=>b.id=++uid)}else loadCat(0);
+const saveT=()=>store.set('sb:teacher',T);
+function renderT(){
+  $('#cats').innerHTML=BANK.map((c,i)=>`<button type="button" class="cat${i===T.cat?' on':''}" data-i="${i}"><b>${c.name}</b><span>${c.sub}</span></button>`).join('');
+  $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===T.mode));
+  $$('#sizeSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.n===T.n));
+  $('#modeHelp').textContent=T.mode==='t'?'친구와 미션을 하고 친구의 비밀코드로 도장을 받아요.':'퀴즈는 정답을 맞히면, 다른 미션은 스스로 하고 나면 칸이 채워져요.';
+  $('#oFlip').checked=T.flip;$('#oGold').checked=T.gold;$('#oSurp').checked=T.surp&&T.mode==='t';$('#oSurp').disabled=T.mode!=='t';
+  $('#gTitle').value=T.title;
+  const need=needed(T.n),have=T.blocks.length,ok=have>=need,cnt=$('#count');
+  cnt.textContent=`${have}개 / ${need}칸 필요`;cnt.classList.toggle('bad',!ok);
+  $('#blockHelp').textContent=!ok?`블록이 ${need-have}개 더 필요해요. 보관함에서 가져오거나 새로 만들어 주세요.`:have>need?`학생마다 ${have}개 중 ${need}개를 골라 섞어 넣어요. 친구끼리 판이 서로 달라요.`:'모든 블록이 학생마다 다른 자리에 섞여 들어가요.';
+  $('#blocks').innerHTML=T.blocks.length?T.blocks.map(b=>`<div class="blk"><button type="button" class="bt" data-edit="${b.id}"><span><span class="tag ${TYPES[b.t][1]}">${TYPES[b.t][0]}</span>${b.ref?'':' <span class="tag t-gold">직접 만듦</span>'}</span><span class="x">${esc(b.x)}</span>${extra(b)?`<em>${esc(extra(b))}</em>`:''}</button><button type="button" class="del" data-del="${b.id}" aria-label="블록 빼기">×</button></div>`).join(''):'<div class="empty">아직 블록이 없어요. ＋ 새 블록 만들기로 미션이나 문제를 넣어 주세요.</div>';
+  $('#stashSrc').innerHTML=`<option value="removed">이 판에서 뺀 블록 (${T.stash.length})</option>`+BANK.map((c,i)=>c.items.length?`<option value="${i}">${c.name}에서 가져오기</option>`:'').join('');
+  $('#stashSrc').value=T.src;
+  let items;
+  if(T.src==='removed')items=T.stash.map(b=>({k:'r:'+b.id,b}));
+  else{const ci=+T.src,used=new Set(T.blocks.filter(b=>b.ref).map(b=>b.ref.join(':')));items=BANK[ci].items.map((_,i)=>used.has(ci+':'+i)?null:{k:`b:${ci}:${i}`,b:fromBank(ci,i)}).filter(Boolean)}
+  $('#sitems').innerHTML=items.length?items.map(({k,b})=>`<button type="button" class="sitem" data-add="${k}"><b>＋</b>${esc(b.x)}</button>`).join(''):`<span class="muted small">${T.src==='removed'?'뺀 블록이 여기에 모여요.':'이 주제의 블록은 모두 판에 들어가 있어요.'}</span>`;
+  const fun=[T.flip&&'칸 뒤집기',T.gold&&'황금 칸',T.surp&&T.mode==='t'&&'깜짝 칸'].filter(Boolean).join(', ');
+  $('#summary').innerHTML=`<b>${esc(T.title||BANK[T.cat].name)}</b><br>${T.mode==='t'?'친구와 함께':'혼자 풀기'} · ${T.n}×${T.n}${fun?' · '+fun:''}`;
+  $('#startGame').disabled=!ok;
+  saveT();
+}
+$('#cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;const i=+b.dataset.i;if(i===T.cat)return;T.cat=i;T.mode=BANK[i].mode;loadCat(i);T.src='removed';renderT()};
+$('#modeSeg').onclick=e=>{const b=e.target.closest('button');if(b){T.mode=b.dataset.m;renderT()}};
+$('#sizeSeg').onclick=e=>{const b=e.target.closest('button');if(b){T.n=+b.dataset.n;renderT()}};
+$('#oFlip').onchange=e=>{T.flip=e.target.checked;renderT()};$('#oGold').onchange=e=>{T.gold=e.target.checked;renderT()};$('#oSurp').onchange=e=>{T.surp=e.target.checked;renderT()};
+$('#gTitle').oninput=e=>{T.title=e.target.value;saveT();$('#summary b').textContent=T.title||BANK[T.cat].name};
+$('#stashSrc').onchange=e=>{T.src=e.target.value;renderT()};
+$('#resetBlocks').onclick=()=>{T.blocks=[];loadCat(T.cat);renderT();toast('처음 상태로 돌렸어요')};
+$('#blocks').onclick=e=>{const d=e.target.closest('[data-del]'),ed=e.target.closest('[data-edit]');
+  if(d){const i=T.blocks.findIndex(b=>b.id===+d.dataset.del);if(i>=0){T.stash.unshift(T.blocks.splice(i,1)[0]);T.src='removed';renderT()}}
+  else if(ed)openEditor(T.blocks.find(b=>b.id===+ed.dataset.edit))};
+$('#sitems').onclick=e=>{const a=e.target.closest('[data-add]');if(!a)return;const k=a.dataset.add.split(':');
+  if(k[0]==='r'){const i=T.stash.findIndex(b=>b.id===+k[1]);if(i>=0)T.blocks.push(T.stash.splice(i,1)[0])}else T.blocks.push(fromBank(+k[1],+k[2]));renderT()};
+
+/* 블록 편집기 */
+let ed={t:'talk',id:null};
+const EHELP={talk:'친구와 함께 말하거나 해 보는 미션이에요.',quiz:'정답을 맞혀야 칸이 열려요. 띄어쓰기는 무시하고 채점해요.',timer:'시간을 재는 미션이에요. 타이머가 끝나야 도장을 받을 수 있어요.',pick:'두 사람이 몰래 고르고 동시에 공개해요. 같은 답이면 성공!'};
+function setEType(t){ed.t=t;$$('#eType button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#eHelp').textContent=EHELP[t];$('#eTextL').textContent=t==='quiz'?'문제':'미션 내용';$('#eAnsW').hidden=t!=='quiz';$('#eSecW').hidden=t!=='timer';$('#eOptW').hidden=t!=='pick'}
+function openEditor(b){ed.id=b?b.id:null;$('#edH').textContent=b?'블록 고치기':'새 블록 만들기';setEType(b?b.t:(T.mode==='s'?'quiz':'talk'));
+  $('#eText').value=b?b.x:'';$('#eAns').value=b&&b.a?b.a.split('|').join(' / '):'';$('#eSec').value=b&&b.sec||10;$('#eOpt').value=b&&b.o?b.o.join(', '):'';$('#eErr').textContent='';$('#editor').hidden=false;setTimeout(()=>$('#eText').focus(),50)}
+$('#newBlock').onclick=()=>openEditor(null);
+$('#eType').onclick=e=>{const b=e.target.closest('button');if(b)setEType(b.dataset.t)};
+$('#eCancel').onclick=()=>{$('#editor').hidden=true};
+$('#eSave').onclick=()=>{const x=$('#eText').value.trim();if(!x){$('#eErr').textContent='내용을 써 주세요.';return}
+  const nb={t:ed.t,x};
+  if(ed.t==='quiz'){const a=$('#eAns').value.split('/').map(s=>s.trim()).filter(Boolean);if(!a.length){$('#eErr').textContent='정답을 써 주세요.';return}nb.a=a.join('|')}
+  if(ed.t==='timer'){const s=Math.round(+$('#eSec').value);if(!(s>=3&&s<=120)){$('#eErr').textContent='시간은 3~120초로 정해 주세요.';return}nb.sec=s}
+  if(ed.t==='pick'){const o=$('#eOpt').value.split(',').map(s=>s.trim()).filter(Boolean);if(o.length<2||o.length>6){$('#eErr').textContent='보기는 2~6개로 써 주세요.';return}nb.o=o}
+  if(ed.id){const i=T.blocks.findIndex(b=>b.id===ed.id);if(i>=0){nb.id=ed.id;T.blocks[i]=nb}}else{nb.id=++uid;T.blocks.push(nb)}
+  $('#editor').hidden=true;renderT();toast(ed.id?'블록을 고쳤어요':'블록을 추가했어요')};
+
+/* ---------- 선생님: 게임 열기 ---------- */
+let H=null;
+$('#startGame').onclick=async()=>{
+  const cfg={v:1,m:T.mode,n:T.n,f:T.flip?1:0,g:T.gold?1:0,p:T.surp&&T.mode==='t'?1:0,s:1+Math.floor(Math.random()*65535),ti:(T.title||BANK[T.cat].name).slice(0,30),
+    b:T.blocks.map(b=>b.ref?b.ref:{t:b.t,x:b.x,a:b.a,s:b.sec,o:b.o})};
+  const code=await pack(cfg);H={code,cfg,url:BASE+'#'+code,short:shortEnc(cfg,T.blocks)};
+  $('#shortCode').textContent=H.short||'';$('#shortWrap').hidden=!H.short;$('#shortNo').hidden=!!H.short;
+  $('#hTitle').textContent=cfg.ti;
+  $('#hChips').innerHTML=[cfg.m==='t'?'친구와 함께':'혼자 풀기',`${cfg.n}×${cfg.n}`,cfg.f&&'칸 뒤집기',cfg.g&&'황금 칸',cfg.p&&'깜짝 칸'].filter(Boolean).map(t=>`<span class="tag">${t}</span>`).join('');
+  $('#hRules').innerHTML=(cfg.m==='t'?['QR을 찍고 내 번호를 넣어요.','비밀코드는 꼭 외우고 아무에게도 보여 주지 않아요.','칸을 눌러 미션을 확인하고 친구와 함께해요.','성공하면 친구가 내 디벗에 자기 비밀코드를 넣어 줘요. 친구가 입력할 땐 고개를 돌려요.','한 친구에게 도장은 2개까지! 가로·세로·대각선 한 줄이면 빙고.']:['QR을 찍으면 바로 시작해요.','칸을 눌러 문제를 풀고, 정답이면 칸이 채워져요.','틀려도 괜찮아요. 다시 도전할 수 있어요.','가로·세로·대각선 한 줄이면 빙고.']).map(t=>`<li>${t}</li>`).join('');
+  $('#tableWrap').hidden=cfg.m!=='t';$('#ctab').hidden=true;$('#toggleTable').textContent='비밀코드표 보기';$('#copyBox').hidden=true;
+  renderQR(H.url);renderTable();$('#ctx').textContent='선생님 · 게임 진행 중';show('vHost')};
+function renderQR(url){const box=$('#qr');
+  if(typeof qrcode==='undefined'){box.innerHTML='<p class="err">QR을 불러오지 못했어요. 참여 링크나 코드를 복사해 나눠 주세요.</p>';return}
+  try{const q=qrcode(0,'M');q.addData(url);q.make();const n=q.getModuleCount();let p='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))p+=`M${c} ${r}h1v1h-1z`;
+    box.innerHTML=`<svg viewBox="-2 -2 ${n+4} ${n+4}" role="img" aria-label="참여 QR 코드" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${p}" fill="#0b1210"/></svg>`}
+  catch(e){box.innerHTML='<p class="err">블록 내용이 많아 QR을 만들 수 없어요. 참여 코드를 복사해 나눠 주세요.</p>'}}
+function renderTable(){if(!H)return;const n=Math.min(MAXN,Math.max(1,+$('#classN').value||25)),m=shuffle(POOL,H.cfg.s*7919+13);$('#ctab').innerHTML=Array.from({length:n},(_,i)=>`<div><span>${i+1}번</span><b>${m[i][0]}</b></div>`).join('')}
+$('#classN').oninput=renderTable;
+$('#toggleTable').onclick=()=>{const t=$('#ctab');t.hidden=!t.hidden;$('#toggleTable').textContent=t.hidden?'비밀코드표 보기':'비밀코드표 숨기기'};
+async function copy(text,label){try{await navigator.clipboard.writeText(text);toast(label+' 복사했어요')}catch(e){const b=$('#copyBox');b.hidden=false;b.value=text;b.focus();b.select();toast('선택된 글자를 복사해 주세요')}}
+$('#copyLink').onclick=()=>copy(H.url,'링크를');$('#copyCode').onclick=()=>copy(H.short||H.code,'코드를');
+$('#backEdit').onclick=()=>{renderT();$('#ctx').textContent='선생님 · 게임 만들기';show('vTeacher')};
+
+/* ---------- 학생: 참여 ---------- */
+let J=null;
+function openJoin(code,cfg){J={code,cfg};$('#jTitle').textContent=cfg.ti;$('#jInfo').textContent=`${cfg.m==='t'?'친구와 함께':'혼자 풀기'} · ${cfg.n}×${cfg.n} 빙고`;$('#jNumWrap').hidden=cfg.m!=='t';$('#jErr').textContent='';$('#jNum').value='';$('#ctx').textContent='학생 · 참여하기';show('vJoin');if(cfg.m==='t')setTimeout(()=>$('#jNum').focus(),60)}
+$('#jGo').onclick=()=>{if(!J)return;let num=0;if(J.cfg.m==='t'){num=+$('#jNum').value;if(!(Number.isInteger(num)&&num>=1&&num<=MAXN)){$('#jErr').textContent=`번호는 1부터 ${MAXN} 사이로 써 주세요.`;return}}enter(J.code,J.cfg,num,true)};
+$('#jNum').addEventListener('keydown',e=>{if(e.key==='Enter')$('#jGo').click()});
+
+/* ---------- 학생: 빙고판 ---------- */
+let S=null;
+const key=()=>`sb:${S.cfg.s}:${S.num}`;
+function enter(code,cfg,num,fresh){
+  const n=cfg.n,free=n===5,need=needed(n);
+  const ms=shuffle(cfg.blocks,cfg.s*101+num+7).slice(0,need);
+  const idxs=[...Array(n*n).keys()].filter(i=>!(free&&i===12)),sp=shuffle(idxs,cfg.s*31+num);
+  const gc=cfg.g?(n===5?2:1):0,sc=cfg.p?(n===3?1:2):0,gold=new Set(sp.slice(0,gc)),surp=new Set(sp.slice(gc,gc+sc));
+  let k=0;const cells=[];
+  for(let i=0;i<n*n;i++){if(free&&i===12){cells.push({free:true});continue}let b=ms[k++];const c={b,gold:gold.has(i),surp:surp.has(i)};if(c.surp)c.b={t:'talk',x:SURPRISES[(cfg.s+num+i)%SURPRISES.length]};cells.push(c)}
+  S={code,cfg,num,cells,map:shuffle(POOL,cfg.s*7919+13),st:{},open:[],bonus:0};
+  const sv=store.get(key());if(sv){S.st=sv.st||{};S.open=sv.open||[];S.bonus=sv.bonus||0}
+  store.set('sb:last',{code,num,title:cfg.ti});
+  $('#ctx').textContent=`${cfg.ti}${num?` · ${num}번`:''}`;
+  if(fresh&&!sv&&cfg.m==='t'){$('#myCode').textContent=S.map[num-1][0];show('vReveal')}else{save();renderBoard();show('vBoard')}
+}
+$('#gotIt').onclick=()=>{save();renderBoard();show('vBoard')};
+function save(){if(!store.set(key(),{st:S.st,open:S.open,bonus:S.bonus}))toast('저장 공간이 부족해요. 사진을 줄여 주세요')}
+const isDone=i=>S.cells[i].free||S.st[i]!=null;
+function lines(){const n=S.cfg.n,R=[...Array(n).keys()],L=[];R.forEach(r=>{L.push(R.map(j=>r*n+j));L.push(R.map(j=>j*n+r))});L.push(R.map(j=>j*n+j));L.push(R.map(j=>j*n+n-1-j));const set=new Set();let c=0;for(const l of L)if(l.every(isDone)){c++;l.forEach(i=>set.add(i))}return{c,set}}
+function renderBoard(pop,flipped){
+  const cfg=S.cfg,n=cfg.n,L=lines(),together=cfg.m==='t';
+  const bd=$('#board');bd.style.setProperty('--n',n);bd.className='board n'+n;
+  bd.innerHTML=S.cells.map((c,i)=>{
+    if(c.free)return `<button type="button" class="cell free${L.set.has(i)?' line':''}" data-i="${i}">자유 칸</button>`;
+    const st=S.st[i],closed=cfg.f&&!st&&!S.open.includes(i);
+    if(closed)return `<button type="button" class="cell closed" data-i="${i}" aria-label="닫힌 칸 열기"><b>?</b><small>눌러서 열기</small></button>`;
+    const cls=['cell',c.gold&&'gold',c.surp&&'surp',st&&'got',L.set.has(i)&&'line',pop===i&&'pop',flipped===i&&'flip'].filter(Boolean).join(' ');
+    const lab=c.gold?'<span class="tag t-gold">황금 칸</span>':c.surp?'<span class="tag t-surp">깜짝 칸</span>':`<span class="tag ${TYPES[c.b.t][1]}">${TYPES[c.b.t][0]}</span>`;
+    const stamp=st?`<span class="stamp${st.by===0?' fr':''}" style="--r:${(i*37%30)-15}deg">${st.by===0?'자유':together?'성공':'정답'}</span>`:'';
+    return `<button type="button" class="${cls}" data-i="${i}">${st&&st.img?`<span class="ph" style="background-image:url(${st.img})"></span>`:''}${lab}<span class="x">${esc(c.b.x)}</span>${stamp}</button>`}).join('');
+  const total=S.cells.filter(c=>!c.free).length,got=Object.keys(S.st).length;
+  $('#bTitle').textContent=cfg.ti;
+  $('#bChips').innerHTML=[together?'친구와 함께':'혼자 풀기',`${n}×${n}`,S.num?`${S.num}번`:''].filter(Boolean).map(t=>`<span class="tag">${t}</span>`).join('');
+  $('#sLines').textContent=L.c;$('#sStamps').textContent=`${got}/${total}`;$('#sStampsL').textContent=together?'도장':'채운 칸';$('#sBonus').textContent=S.bonus;
+  $('#sBonus').parentElement.hidden=!cfg.g;
+  $('#doneBanner').hidden=got<total;
+  $('#secretPanel').hidden=!together;
+  if(together){const friends=[...new Set(Object.values(S.st).map(s=>s.by).filter(b=>b>0))];$('#dexN').textContent=`${friends.length}장`;
+    $('#dex').innerHTML=friends.length?`<div class="dex">${friends.map(f=>{const p=S.map[f-1];return `<div class="card"><span class="av" style="background:${AVC[f%AVC.length]}">${p[0][0]}</span><b>${p[0]}</b><span>${p[2]}</span></div>`}).join('')}</div>`:'<div class="dexEmpty">도장을 받으면 친구의 비밀 카드가 한 장씩 열려요. 여러 친구를 만나 카드를 모아 보세요!</div>'}
+  $('#howto').innerHTML=(together?['칸을 눌러 미션을 열고, 함께할 친구를 찾아요.','미션에 성공하면 친구에게 디벗을 건네요. 친구가 자기 비밀코드를 넣으면 도장이 찍혀요.','기록 한 줄과 사진을 남기면 추억 카드에 담겨요.','한 친구에게 도장은 2개까지! 황금 칸을 채우면 자유 도장이 생겨요.']:['칸을 눌러 문제를 풀어요.','정답이면 칸이 채워지고, 틀리면 다시 도전해요.','황금 칸을 채우면 아무 칸에나 쓸 자유 도장이 생겨요.']).map(t=>`<li>${t}</li>`).join('');
+}
+$('#board').onclick=e=>{const b=e.target.closest('.cell');if(!b)return;const i=+b.dataset.i,c=S.cells[i];
+  if(c.free){toast('자유 칸이에요!');return}
+  if(S.cfg.f&&!S.st[i]&&!S.open.includes(i)){S.open.push(i);save();renderBoard(null,i);if(c.surp)toast('깜짝 칸 발견!');else if(c.gold)toast('황금 칸 발견!');setTimeout(()=>openSheet(i),380);return}
+  openSheet(i)};
+
+/* 비밀코드 꾹 누르기 */
+const peek=$('#peek');
+peek.addEventListener('pointerdown',e=>{e.preventDefault();peek.textContent=S.map[S.num-1][0];peek.classList.add('open')});
+['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>peek.addEventListener(ev,()=>{peek.textContent='꾹 누르면 내 비밀코드가 보여요';peek.classList.remove('open')}));
+peek.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- 미션 시트 ---------- */
+let SH=null;
+function closeSheet(){if(SH&&SH.tm)clearInterval(SH.tm);SH=null;$('#sheet').hidden=true}
+function openSheet(i){
+  const c=S.cells[i],b=c.b,st=S.st[i],together=S.cfg.m==='t';
+  SH={i,ok:together&&b.t==='talk',pick:{step:1,a:null},tries:0,img:null,tm:null,left:b.sec||0};
+  const head=`<div class="chips">${c.gold?'<span class="tag t-gold">황금 칸</span>':''}${c.surp?'<span class="tag t-surp">깜짝 칸</span>':''}<span class="tag ${TYPES[b.t][1]}">${TYPES[b.t][0]}</span></div><p class="m">${esc(b.x)}</p>`;
+  let body='';
+  if(st){
+    body=`<div class="step"><p><b>${st.by===0?'자유 도장으로 채웠어요.':st.by>0?`${st.by}번 친구가 찍어 준 도장이에요.`:'스스로 해결했어요.'}</b></p>${st.rec?`<p>${esc(st.rec)}</p>`:''}${st.img?`<img class="phprev" src="${st.img}" alt="붙인 사진">`:''}</div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" type="button" data-act="del">도장 지우기</button><button class="btn" type="button" data-act="close">닫기</button></div>`;
+  }else{
+    body=`<div class="step" id="chal"></div>
+    <div id="after" ${SH.ok?'':'hidden'}>
+      ${together?`<label class="f" for="rec">기록 한 줄 (선택)</label><input id="rec" maxlength="60" placeholder="친구의 대답이나 기억하고 싶은 말">
+      <div style="margin-top:10px"><label class="phbtn">사진 붙이기 (선택)<input type="file" accept="image/*" id="ph" hidden></label><img class="phprev" id="phprev" hidden alt="붙일 사진 미리 보기"></div>
+      <label class="f" for="fc">함께한 친구의 비밀코드 (친구가 직접 입력)</label><input id="fc" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="chk"><input type="checkbox" id="maskChk" checked> 입력한 글자 가리기</label>
+      <p class="err" id="fErr"></p>
+      <div class="row"><button class="btn ghost" type="button" data-act="close">닫기</button><button class="btn" type="button" data-act="stamp">도장 찍기</button></div>`
+      :`<label class="f" for="rec">기록 한 줄 (선택)</label><input id="rec" maxlength="60" placeholder="해 본 내용이나 생각">
+      <div class="row" style="margin-top:14px"><button class="btn ghost" type="button" data-act="close">닫기</button><button class="btn" type="button" data-act="self">칸 채우기</button></div>`}
+    </div>
+    ${S.bonus>0?`<button class="btn ghost" type="button" data-act="free" style="width:100%;margin-top:12px;color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)">자유 도장 쓰기 (${S.bonus}개 남음)</button>`:''}`;
+  }
+  $('#sbody').innerHTML=head+body;$('#sheet').hidden=false;
+  if(!st)renderChal();
+}
+function renderChal(){
+  const c=S.cells[SH.i],b=c.b,together=S.cfg.m==='t',el=$('#chal');let h='';
+  if(b.t==='talk')h=together?'<p style="margin:0">친구와 미션을 해 보세요. 성공하면 아래에서 도장을 받아요.</p>':'<p style="margin:0">미션을 스스로 해 보고, 다 했으면 칸을 채워요.</p>';
+  else if(b.t==='quiz'){
+    h=SH.ok?'<p style="margin:0"><b>정답이에요!</b> 아래에서 도장을 받아요.</p>':`<p>${together?'친구에게 문제를 내요. 친구가 답을 입력해요.':'답을 입력해 보세요.'}</p><div class="row"><input id="qa" autocomplete="off" placeholder="정답" style="flex:2"><button class="btn" type="button" data-act="quiz">확인</button></div><p class="err" id="qErr"></p>`}
+  else if(b.t==='timer'){
+    h=SH.ok?'<p style="margin:0"><b>성공!</b> 시간을 다 채웠어요.</p>':`<div class="timer" id="tv">${SH.left}</div><button class="btn" type="button" data-act="timer" style="width:100%" ${SH.tm?'disabled':''}>${SH.tm?'버티는 중…':'시작'}</button>`}
+  else if(b.t==='pick'){
+    if(SH.ok)h=`<p style="margin:0"><b>둘 다 '${esc(SH.pick.a)}'!</b> 마음이 통했어요.</p>`;
+    else if(!together)h=`<p>마음에 드는 답을 골라 보세요.</p><div class="opts">${b.o.map(o=>`<button type="button" data-act="pick" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+    else if(SH.pick.res)h=`<p><b>'${esc(SH.pick.a)}'와 '${esc(SH.pick.res)}'</b>, 아쉬워요! 다시 해 볼까요?</p><button class="btn" type="button" data-act="pickRetry" style="width:100%">다시 고르기</button>`;
+    else h=`<p><b>${SH.pick.step===1?'첫 번째 사람이 몰래 골라요.':'두 번째 사람 차례예요. 앞사람은 고개를 돌려요!'}</b></p><div class="opts">${b.o.map(o=>`<button type="button" data-act="pick" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}
+  el.innerHTML=h;$('#after')&&($('#after').hidden=!SH.ok);
+  if(b.t==='quiz'&&!SH.ok)setTimeout(()=>$('#qa')&&$('#qa').focus(),50);
+}
+function unlock(){SH.ok=true;renderChal();if(S.cfg.m==='s'&&S.cells[SH.i].b.t==='quiz'){commit(-1);return}}
+function shakeErr(sel,t){const e=$(sel);if(!e)return;e.textContent=t;e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake')}
+function commit(by){const i=SH.i,c=S.cells[i],before=lines().c;const rec=$('#rec')?$('#rec').value.trim():'';
+  S.st[i]={by};if(rec)S.st[i].rec=rec;if(SH.img)S.st[i].img=SH.img;if(by===0)S.bonus--;else if(c.gold)S.bonus++;
+  save();closeSheet();renderBoard(i);const L=lines().c,total=S.cells.filter(x=>!x.free).length;
+  toast(Object.keys(S.st).length===total?'빙고판 완성!':L>before?`빙고! ${L}줄 완성`:c.gold&&by!==0?'황금 칸! 자유 도장 +1':S.cfg.m==='t'?'도장 쾅!':'정답!')}
+$('#sheet').addEventListener('click',e=>{
+  if(e.target.id==='sheet'){closeSheet();return}
+  const a=e.target.closest('[data-act]');if(!a||!SH)return;const act=a.dataset.act,c=S.cells[SH.i],b=c.b;
+  if(act==='close')closeSheet();
+  else if(act==='quiz'){const v=norm($('#qa').value);if(!v)return shakeErr('#qErr','답을 입력해 주세요.');
+    if(b.a.split('|').some(x=>norm(x)===v))unlock();
+    else{SH.tries++;shakeErr('#qErr',SH.tries>=3?`정답은 '${b.a.split('|')[0]}'이에요. 다음에 다시 도전해요!`:'아쉬워요! 다시 생각해 볼까요?')}}
+  else if(act==='timer'){a.disabled=true;a.textContent='버티는 중…';SH.tm=setInterval(()=>{SH.left--;const tv=$('#tv');if(tv)tv.textContent=SH.left;if(SH.left<=0){clearInterval(SH.tm);SH.tm=null;unlock();toast('시간 끝! 성공')}},1000)}
+  else if(act==='pick'){const v=a.dataset.v;if(S.cfg.m!=='t'){SH.pick.a=v;unlock();return}
+    if(SH.pick.step===1){SH.pick.a=v;SH.pick.step=2;renderChal()}else if(v===SH.pick.a)unlock();else{SH.pick.res=v;renderChal()}}
+  else if(act==='pickRetry'){SH.pick={step:1,a:null};renderChal()}
+  else if(act==='self')commit(-1);
+  else if(act==='free')commit(0);
+  else if(act==='stamp'){const v=norm($('#fc').value);if(!v)return shakeErr('#fErr','친구의 비밀코드를 넣어 주세요.');
+    const fn=S.map.findIndex(p=>norm(p[0])===v)+1;
+    if(!fn)return shakeErr('#fErr','그런 비밀코드는 없어요. 친구에게 다시 확인해 보세요.');
+    if(fn===S.num)return shakeErr('#fErr','내 비밀코드로는 도장을 찍을 수 없어요!');
+    if(Object.values(S.st).filter(s=>s.by===fn).length>=2)return shakeErr('#fErr','이 친구 도장은 벌써 2개예요. 다른 친구를 찾아보세요!');
+    commit(fn)}
+  else if(act==='del'){const i=SH.i;if(c.gold&&S.st[i].by!==0&&S.bonus>0)S.bonus--;if(S.st[i].by===0)S.bonus++;delete S.st[i];save();closeSheet();renderBoard()}
+});
+$('#sheet').addEventListener('change',e=>{
+  if(e.target.id==='maskChk')$('#fc').classList.toggle('mask',e.target.checked);
+  if(e.target.id==='ph'&&e.target.files[0]){const f=e.target.files[0],r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,480/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);if(!SH)return;SH.img=cv.toDataURL('image/jpeg',.72);const p=$('#phprev');p.src=SH.img;p.hidden=false};im.src=r.result};r.readAsDataURL(f)}
+});
+$('#sheet').addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='qa')$('[data-act=quiz]').click();if(e.target.id==='fc')$('[data-act=stamp]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#sheet').hidden)closeSheet();$('#editor').hidden=true;$('#mem').hidden=true}});
+$('#editor').addEventListener('click',e=>{if(e.target.id==='editor')$('#editor').hidden=true});
+
+/* ---------- 추억 카드 ---------- */
+function wrap(ctx,t,max){const out=[];let line='';for(const ch of t){if(ctx.measureText(line+ch).width>max){out.push(line);line=ch}else line+=ch}if(line)out.push(line);return out}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+$('#memBtn').onclick=async()=>{
+  try{await document.fonts.ready}catch(e){}
+  const W=1600,Hh=1000,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d'),F='"Pretendard Variable",Pretendard,sans-serif';
+  x.fillStyle='#0d4a43';x.fillRect(0,0,W,Hh);x.fillStyle='#ffffff';x.beginPath();x.roundRect(40,40,W-80,Hh-80,40);x.fill();
+  const L=lines().c,ent=Object.entries(S.st),friends=new Set(ent.map(([,s])=>s.by).filter(b=>b>0)).size;
+  x.fillStyle='#0d5950';x.font=`800 30px ${F}`;x.fillText(S.cfg.ti,100,130);
+  x.fillStyle='#17201d';x.font=`800 64px ${F}`;x.fillText('나의 빙고 추억',100,210);
+  const d=new Date();x.fillStyle='#5d6964';x.font=`500 28px ${F}`;x.fillText(`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`,100,260);
+  const stats=[[L,'빙고 줄'],[ent.length,S.cfg.m==='t'?'받은 도장':'채운 칸']];if(S.cfg.m==='t')stats.push([friends,'만난 친구']);
+  stats.forEach(([v,l],k)=>{const sx=100+k*220;x.fillStyle='#eaf2ef';x.beginPath();x.roundRect(sx,300,200,130,24);x.fill();x.fillStyle='#0d5950';x.font=`800 60px ${F}`;x.fillText(v,sx+24,375);x.fillStyle='#5d6964';x.font=`600 24px ${F}`;x.fillText(l,sx+24,412)});
+  const recs=ent.filter(([,s])=>s.rec).slice(0,6);let y=500;x.font=`600 26px ${F}`;
+  if(!recs.length){x.fillStyle='#97a49e';x.fillText('칸을 채울 때 남긴 기록이 여기에 담겨요.',100,y+20)}
+  for(const [i,s] of recs){x.fillStyle='#0d5950';x.font=`700 22px ${F}`;x.fillText(wrap(x,S.cells[i].b.x,640)[0],100,y);x.fillStyle='#17201d';x.font=`600 28px ${F}`;wrap(x,s.rec,680).slice(0,2).forEach((ln,k)=>x.fillText(ln,100,y+36+k*34));y+=36+Math.min(2,wrap(x,s.rec,680).length)*34+22;if(y>900)break}
+  const imgs=ent.filter(([,s])=>s.img).slice(0,4);
+  for(let k=0;k<imgs.length;k++){const im=await loadImg(imgs[k][1].img);if(!im)continue;const cx=860+(k%2)*340,cy=120+Math.floor(k/2)*370,sz=320;const s=Math.max(sz/im.width,sz/im.height);x.save();x.beginPath();x.roundRect(cx,cy,sz,sz,24);x.clip();x.drawImage(im,cx+(sz-im.width*s)/2,cy+(sz-im.height*s)/2,im.width*s,im.height*s);x.restore()}
+  if(!imgs.length){x.save();x.translate(1180,480);x.rotate(-.2);x.strokeStyle='#e2412b';x.lineWidth=10;x.beginPath();x.arc(0,0,190,0,Math.PI*2);x.stroke();x.fillStyle='#e2412b';x.font=`800 58px ${F}`;x.textAlign='center';x.fillText(L>0?`빙고 ${L}줄`:'참 잘했어요',0,20);x.restore()}
+  $('#memImg').src=cv.toDataURL('image/png');$('#mem').hidden=false};
+$('#memClose').onclick=()=>{$('#mem').hidden=true};
+
+/* ---------- 링크로 들어온 경우 ---------- */
+async function fromHash(){const h=location.hash.slice(1);if(h.length<8||!h.startsWith('sb'))return;try{const r=await unpack(h);const l=store.get('sb:last');if(l&&l.code===r.code&&(l.num||r.cfg.m==='s'))enter(r.code,r.cfg,l.num);else openJoin(r.code,r.cfg)}catch(e){toast('참여 링크를 읽지 못했어요')}}
+window.addEventListener('hashchange',fromHash);
+refreshResume();fromHash();
+}
+</script>
+</body>
+</html>
